@@ -18,7 +18,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,9 +30,12 @@ import br.edu.unirv.lineup.ui.components.EstadoVazio
 import br.edu.unirv.lineup.ui.components.Etiqueta
 import br.edu.unirv.lineup.ui.theme.Paleta
 
-/** RF008: seletor de mês e lista dos 30 dias com mínima, máxima e situação (Liberado/Bloqueado). */
+/**
+ * RF008: tábuas de marés de 30 em 30 minutos. Seletor de mês e lista dos 30 dias com mínima, máxima
+ * e situação (Liberado/Bloqueado); ao tocar num dia, expande as 48 leituras e o gráfico da altura.
+ */
 @Composable
-fun MaresScreen(
+fun PortTidesScreen(
     mares: List<TideTable>,
     mesSelecionadoId: Long?,
     aoSelecionarMes: (Long?) -> Unit,
@@ -37,8 +43,10 @@ fun MaresScreen(
     modifier: Modifier = Modifier
 ) {
     val selecionada = mares.firstOrNull { it.id == mesSelecionadoId } ?: mares.firstOrNull()
+    val leituras = remember(selecionada) { selecionada?.leiturasPorDia().orEmpty() }
+    var diaAberto by remember(selecionada) { mutableStateOf<Int?>(null) }
     val resumos = remember(selecionada) {
-        selecionada?.let { t -> (1..30).mapNotNull { t.resumoDoDia(it) } }.orEmpty()
+        selecionada?.let { t -> leituras.keys.mapNotNull { t.resumoDoDia(it) } }.orEmpty()
     }
 
     LazyColumn(
@@ -77,6 +85,7 @@ fun MaresScreen(
         if (resumos.isEmpty()) item { EstadoVazio("Sem leituras de maré disponíveis.") }
         items(resumos, key = { it.dia }) { r ->
             Card(
+                onClick = { diaAberto = if (diaAberto == r.dia) null else r.dia },
                 shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -92,6 +101,7 @@ fun MaresScreen(
                     }
                     if (r.liberado) Etiqueta("Liberado", Paleta.Online) else Etiqueta("Bloqueado", Paleta.Erro)
                 }
+                if (diaAberto == r.dia) LeiturasDoDia(leituras[r.dia].orEmpty())
             }
         }
     }

@@ -2,23 +2,8 @@ package br.edu.unirv.lineup.data.remote
 
 import br.edu.unirv.lineup.data.model.Berth
 import br.edu.unirv.lineup.data.model.BerthRequest
-import br.edu.unirv.lineup.data.model.HighwayCargo
-import br.edu.unirv.lineup.data.model.HighwayLine
-import br.edu.unirv.lineup.data.model.HighwaySector
-import br.edu.unirv.lineup.data.model.Locomotive
-import br.edu.unirv.lineup.data.model.LocomotiveArrival
-import br.edu.unirv.lineup.data.model.LocomotiveRequest
-import br.edu.unirv.lineup.data.model.PeraHourlyState
 import br.edu.unirv.lineup.data.model.PortCargo
-import br.edu.unirv.lineup.data.model.RailAxisYard
-import br.edu.unirv.lineup.data.model.RailTerminalBranch
-import br.edu.unirv.lineup.data.model.Wagon
-import br.edu.unirv.lineup.data.model.WagonAllocation
-import br.edu.unirv.lineup.data.model.WagonRequest
-import br.edu.unirv.lineup.data.model.RegisteredTruck
 import br.edu.unirv.lineup.data.model.RegisteredVessel
-import br.edu.unirv.lineup.data.model.TruckSchedule
-import br.edu.unirv.lineup.data.model.TruckScheduleRequest
 import br.edu.unirv.lineup.data.model.ShipSchedule
 import br.edu.unirv.lineup.data.model.ShipScheduleRequest
 import br.edu.unirv.lineup.data.model.ShipScheduleWindowUpdateRequest
@@ -194,114 +179,4 @@ object BackendApiClient {
 
     suspend fun ativarMare(id: Long): TideTableSummary =
         enviar("POST", montarUrl("api/port/tides", id.toString(), "activate"), null)
-
-    // ---------------------------------------------------------------- ferrovia
-
-    /** GET /api/rail/pera/state?date=aaaa-mm-dd&hour=h */
-    suspend fun obterEstadoPera(data: String, hora: Int): PeraHourlyState {
-        val url = montarUrl("api/rail/pera/state").newBuilder()
-            .addQueryParameter("date", data).addQueryParameter("hour", hora.toString()).build()
-        return obter(url)
-    }
-
-    suspend fun listarRamais(): List<RailTerminalBranch> = obter(montarUrl("api/rail/branches"))
-
-    /** PATCH /api/rail/branches/{code}/amv?active=... */
-    suspend fun alternarAmv(codigo: String, ativo: Boolean): RailTerminalBranch {
-        val url = montarUrl("api/rail/branches", codigo, "amv").newBuilder()
-            .addQueryParameter("active", ativo.toString()).build()
-        return enviar("PATCH", url, null)
-    }
-
-    suspend fun listarEixosPatios(): List<RailAxisYard> = obter(montarUrl("api/rail/axes-yards"))
-
-    suspend fun listarLocomotivas(): List<Locomotive> = obter(montarUrl("api/rail/locomotives"))
-
-    suspend fun criarLocomotiva(req: LocomotiveRequest): Locomotive =
-        enviar("POST", montarUrl("api/rail/locomotives"), req)
-
-    suspend fun atualizarLocomotiva(codigo: String, req: LocomotiveRequest): Locomotive =
-        enviar("PUT", montarUrl("api/rail/locomotives", codigo), req)
-
-    suspend fun excluirLocomotiva(codigo: String) {
-        executar<Any>("DELETE", montarUrl("api/rail/locomotives", codigo))
-    }
-
-    suspend fun listarVagoes(): List<Wagon> = obter(montarUrl("api/rail/wagons"))
-
-    suspend fun criarVagao(req: WagonRequest): Wagon = enviar("POST", montarUrl("api/rail/wagons"), req)
-
-    suspend fun atualizarVagao(codigo: String, req: WagonRequest): Wagon =
-        enviar("PUT", montarUrl("api/rail/wagons", codigo), req)
-
-    suspend fun excluirVagao(codigo: String) {
-        executar<Any>("DELETE", montarUrl("api/rail/wagons", codigo))
-    }
-
-    suspend fun listarAlocacoes(): List<WagonAllocation> = obter(montarUrl("api/rail/allocations"))
-
-    suspend fun criarAlocacao(a: WagonAllocation): WagonAllocation =
-        enviar("POST", montarUrl("api/rail/allocations"), a)
-
-    suspend fun atualizarAlocacao(id: String, a: WagonAllocation): WagonAllocation =
-        enviar("PUT", montarUrl("api/rail/allocations", id), a)
-
-    suspend fun excluirAlocacao(id: String) {
-        executar<Any>("DELETE", montarUrl("api/rail/allocations", id))
-    }
-
-    suspend fun listarChegadas(): List<LocomotiveArrival> = obter(montarUrl("api/rail/arrivals"))
-
-    suspend fun criarChegada(c: LocomotiveArrival): LocomotiveArrival =
-        enviar("POST", montarUrl("api/rail/arrivals"), c)
-
-    suspend fun atualizarChegada(id: String, c: LocomotiveArrival): LocomotiveArrival =
-        enviar("PUT", montarUrl("api/rail/arrivals", id), c)
-
-    suspend fun excluirChegada(id: String) {
-        executar<Any>("DELETE", montarUrl("api/rail/arrivals", id))
-    }
-
-    // ---------------------------------------------------------------- rodovia
-
-    /** GET /api/highway/lines?includeTrucks=true (180 docas com seus agendamentos). */
-    suspend fun listarDocas(): List<HighwayLine> {
-        val url = montarUrl("api/highway/lines").newBuilder().addQueryParameter("includeTrucks", "true").build()
-        return obter(url)
-    }
-
-    suspend fun listarSetores(): List<HighwaySector> = obter(montarUrl("api/highway/sectors"))
-
-    /** POST /api/highway/schedules. O truckId é gerado pelo backend quando vem nulo. */
-    suspend fun criarAgendamento(req: TruckScheduleRequest): TruckSchedule =
-        enviar("POST", montarUrl("api/highway/schedules"), req)
-
-    suspend fun atualizarAgendamento(truckId: String, req: TruckScheduleRequest): TruckSchedule =
-        enviar("PUT", montarUrl("api/highway/schedules", truckId), req)
-
-    suspend fun excluirAgendamento(truckId: String) {
-        executar<Any>("DELETE", montarUrl("api/highway/schedules", truckId))
-    }
-
-    suspend fun listarCaminhoes(): List<RegisteredTruck> = obter(montarUrl("api/highway/trucks"))
-
-    suspend fun criarCaminhao(c: RegisteredTruck): RegisteredTruck = enviar("POST", montarUrl("api/highway/trucks"), c)
-
-    suspend fun atualizarCaminhao(codigo: String, c: RegisteredTruck): RegisteredTruck =
-        enviar("PUT", montarUrl("api/highway/trucks", codigo), c)
-
-    suspend fun excluirCaminhao(codigo: String) {
-        executar<Any>("DELETE", montarUrl("api/highway/trucks", codigo))
-    }
-
-    suspend fun listarCargasRodoviarias(): List<HighwayCargo> = obter(montarUrl("api/highway/cargos"))
-
-    suspend fun criarCargaRodoviaria(c: HighwayCargo): HighwayCargo = enviar("POST", montarUrl("api/highway/cargos"), c)
-
-    suspend fun atualizarCargaRodoviaria(codigo: String, c: HighwayCargo): HighwayCargo =
-        enviar("PUT", montarUrl("api/highway/cargos", codigo), c)
-
-    suspend fun excluirCargaRodoviaria(codigo: String) {
-        executar<Any>("DELETE", montarUrl("api/highway/cargos", codigo))
-    }
 }

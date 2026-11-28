@@ -8,7 +8,7 @@ import br.edu.unirv.lineup.data.model.ShipSchedule
 import br.edu.unirv.lineup.data.model.StatusNavio
 
 /**
- * Dados mínimos de contingência usados quando o backend não responde.
+ * RF005: dados de contingência (60 berços, amostra de atracações, navios e cargas) usados quando o backend não responde.
  * Não reproduzem o banco do professor: são apenas uma amostra coerente para o app funcionar offline.
  * As janelas dos navios respeitam a maré baixa de novembro/2026 (dias 11, 12, 15, 16, 23, 24 e 30).
  */
@@ -33,47 +33,31 @@ object SantosPortDefaultData {
         durationDays = fim - ini
     )
 
+    /** Atracações de exemplo por id de berço (todos existem no catálogo de 60 berços do backend). */
+    private fun atracacoesDeExemplo(): Map<String, List<ShipSchedule>> = mapOf(
+        "SV-01" to listOf(
+            navio("SV-01", "MV Santos Grain", "Nenhum (Lastro)", "Soja em Grãos", 60000, 1.0, 4.0, StatusNavio.OPERANDO),
+            navio("SV-01", "MV Paranaguá Star", "Nenhum (Lastro)", "Milho Granel", 48000, 5.0, 9.0, StatusNavio.CONFIRMADO)
+        ),
+        "SV-02" to listOf(navio("SV-02", "MV Cerrado", "Nenhum (Lastro)", "Açúcar VHP", 42000, 2.0, 5.0, StatusNavio.PROGRAMADO)),
+        "CT-01" to listOf(
+            navio("CT-01", "MSC Atlântico", "Contêineres Full", "Contêineres Reefer", 28000, 1.0, 3.0, StatusNavio.PRIORIDADE),
+            navio("CT-01", "Maersk Itapoá", "Contêineres Full", "Contêineres Full", 24000, 17.0, 20.0, StatusNavio.PROGRAMADO)
+        ),
+        "CL-01" to listOf(navio("CL-01", "Suzano Maranhão", "Nenhum (Lastro)", "Celulose Fibra Curta", 44000, 6.0, 8.0, StatusNavio.CONFIRMADO)),
+        "LQ-01" to listOf(navio("LQ-01", "Brasil Tanker", "Diesel S10", "Nenhum", 36000, 3.0, 6.0, StatusNavio.OPERANDO)),
+        "MN-01" to listOf(navio("MN-01", "Nordic Potash", "Cloreto de Potássio", "Nenhum", 32000, 25.0, 29.0, StatusNavio.PROGRAMADO)),
+        // O antigo PX-01 não existe no backend: o equivalente de passageiros é PS-01.
+        "PS-01" to listOf(navio("PS-01", "Costa Fascinosa", "Suprimentos", "Bagagem", 3000, 13.0, 14.0, StatusNavio.CONFIRMADO))
+    )
+
+    /** RF005: os 60 berços do catálogo (SantosBerthCatalog) com as atracações de exemplo. */
     fun bercos(): List<Berth> {
         proximoIdLocal = -1L
-        return listOf(
-            Berth(
-                "SV-01", "Berço SV-01", "Corredor de Exportação / Guarujá", "14.2m", CargoCategory.SOLID_VEG, 1,
-                listOf(
-                    navio("SV-01", "MV Santos Grain", "Nenhum (Lastro)", "Soja em Grãos", 60000, 1.0, 4.0, StatusNavio.OPERANDO),
-                    navio("SV-01", "MV Paranaguá Star", "Nenhum (Lastro)", "Milho Granel", 48000, 5.0, 9.0, StatusNavio.CONFIRMADO)
-                )
-            ),
-            Berth(
-                "SV-02", "Berço SV-02", "Corredor de Exportação / Guarujá", "14.2m", CargoCategory.SOLID_VEG, 2,
-                listOf(navio("SV-02", "MV Cerrado", "Nenhum (Lastro)", "Açúcar VHP", 42000, 2.0, 5.0, StatusNavio.PROGRAMADO))
-            ),
-            Berth(
-                "CT-01", "Terminal de Contêineres 01", "Alamoa / Margem Esquerda", "15.0m", CargoCategory.CONTAINERS, 3,
-                listOf(
-                    navio("CT-01", "MSC Atlântico", "Contêineres Full", "Contêineres Reefer", 28000, 1.0, 3.0, StatusNavio.PRIORIDADE),
-                    navio("CT-01", "Maersk Itapoá", "Contêineres Full", "Contêineres Full", 24000, 17.0, 20.0, StatusNavio.PROGRAMADO)
-                )
-            ),
-            Berth(
-                "CL-01", "Berço Celulose 01", "Paquetá / Outeirinhos", "13.8m", CargoCategory.PULP, 4,
-                listOf(navio("CL-01", "Suzano Maranhão", "Nenhum (Lastro)", "Celulose Fibra Curta", 44000, 6.0, 8.0, StatusNavio.CONFIRMADO))
-            ),
-            Berth(
-                "LQ-01", "Berço Granéis Líquidos 01", "Ilha Barnabé / Alamoa", "13.2m", CargoCategory.LIQUID_CHEM, 5,
-                listOf(navio("LQ-01", "Brasil Tanker", "Diesel S10", "Nenhum", 36000, 3.0, 6.0, StatusNavio.OPERANDO))
-            ),
-            Berth(
-                "SD-01", "Berço Siderúrgico 01", "Ponta da Praia / Saboó", "14.0m", CargoCategory.STEEL, 6, emptyList()
-            ),
-            Berth(
-                "MN-01", "Berço Fertilizantes 01", "Ilha Barnabé", "13.0m", CargoCategory.MINERAL, 7,
-                listOf(navio("MN-01", "Nordic Potash", "Cloreto de Potássio", "Nenhum", 32000, 25.0, 29.0, StatusNavio.PROGRAMADO))
-            ),
-            Berth(
-                "PX-01", "Terminal de Passageiros", "Concais / Valongo", "10.5m", CargoCategory.PASSENGERS, 8,
-                listOf(navio("PX-01", "Costa Fascinosa", "Suprimentos", "Bagagem", 3000, 13.0, 14.0, StatusNavio.CONFIRMADO))
-            )
-        ).map { b -> b.copy(schedules = b.schedules.map { it.copy(berthName = b.name) }) }
+        val exemplos = atracacoesDeExemplo()
+        return SantosBerthCatalog.bercos().map { b ->
+            b.copy(schedules = exemplos[b.id].orEmpty().map { it.copy(berthName = b.name) })
+        }
     }
 
     fun navios(): List<RegisteredVessel> = listOf(

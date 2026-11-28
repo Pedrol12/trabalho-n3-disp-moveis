@@ -94,6 +94,12 @@ data class TideTable(
     fun diasMareBaixa(): Set<Int> =
         measurements.filter { !it.highTide }.map { it.dayNumber }.toSortedSet()
 
+    /** RF008: agrupa as leituras (de 30 em 30 min) por dia, ordenadas por horário. */
+    fun leiturasPorDia(): Map<Int, List<TideMeasurement>> =
+        measurements.groupBy { it.dayNumber }
+            .toSortedMap()
+            .mapValues { (_, lista) -> lista.sortedBy { it.fractionalDay } }
+
     fun resumoDoDia(dia: Int): ResumoDiaMare? {
         val doDia = measurements.filter { it.dayNumber == dia }
         if (doDia.isEmpty()) return null

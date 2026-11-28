@@ -37,9 +37,9 @@ import br.edu.unirv.lineup.ui.components.ShipMooringDialog
 import java.text.NumberFormat
 import java.util.Locale
 
-/** RF009: lista plana de todas as atracações (mesma fonte de dados do Lineup). */
+/** RF009: programação geral de atracações (lista de todas as atracações, mesma fonte de dados do Lineup). */
 @Composable
-fun AtracacoesScreen(
+fun PortArrivalsScreen(
     atracacoes: List<ShipSchedule>,
     bercos: List<Berth>,
     navios: List<RegisteredVessel>,

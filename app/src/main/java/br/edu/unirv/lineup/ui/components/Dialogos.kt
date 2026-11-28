@@ -35,7 +35,7 @@ import br.edu.unirv.lineup.data.model.taxaSugerida
 private val TecladoNumero = KeyboardOptions(keyboardType = KeyboardType.Number)
 
 /**
- * Diálogo de atracação (RF004/RF009). [atracacao] nulo significa nova atracação.
+ * RF004/RF009: diálogo de atracação (programação e edição de início/fim). [atracacao] nulo significa nova atracação.
  * [aoSalvar] devolve false quando a validação local reprova (o diálogo permanece aberto).
  */
 @Composable

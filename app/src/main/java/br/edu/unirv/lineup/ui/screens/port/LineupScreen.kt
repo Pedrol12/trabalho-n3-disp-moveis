@@ -59,6 +59,7 @@ import br.edu.unirv.lineup.ui.theme.Paleta
 import java.text.NumberFormat
 import java.util.Locale
 
+/** RF003: visão panorâmica do Lineup (KPIs, filtros, timeline em Canvas e paginação; arraste/edição via RF004). */
 @Composable
 fun LineupScreen(
     kpis: KpisLineup,

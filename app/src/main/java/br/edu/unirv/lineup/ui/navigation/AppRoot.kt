@@ -1,36 +1,23 @@
 package br.edu.unirv.lineup.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,36 +30,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.edu.unirv.lineup.MainViewModel
-import br.edu.unirv.lineup.ui.screens.highway.HighwayAppointmentsScreen
-import br.edu.unirv.lineup.ui.screens.highway.HighwayCargosScreen
-import br.edu.unirv.lineup.ui.screens.highway.HighwayDocksScreen
-import br.edu.unirv.lineup.ui.screens.highway.HighwayGanttScreen
-import br.edu.unirv.lineup.ui.screens.highway.HighwaySectorsScreen
-import br.edu.unirv.lineup.ui.screens.highway.HighwayTrucksScreen
-import br.edu.unirv.lineup.ui.screens.port.AtracacoesScreen
-import br.edu.unirv.lineup.ui.screens.port.BercosScreen
-import br.edu.unirv.lineup.ui.screens.port.CargasScreen
+import br.edu.unirv.lineup.ui.screens.port.PortArrivalsScreen
+import br.edu.unirv.lineup.ui.screens.port.PortBerthsScreen
+import br.edu.unirv.lineup.ui.screens.port.PortCargosScreen
 import br.edu.unirv.lineup.ui.screens.port.LineupScreen
-import br.edu.unirv.lineup.ui.screens.port.MaresScreen
-import br.edu.unirv.lineup.ui.screens.port.NaviosScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailAllocationScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailArrivalsScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailAxesScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailBranchesScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailLocomotivesScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailPeraScreen
-import br.edu.unirv.lineup.ui.screens.rail.RailWagonsScreen
+import br.edu.unirv.lineup.ui.screens.port.PortTidesScreen
+import br.edu.unirv.lineup.ui.screens.port.PortShipsScreen
 import br.edu.unirv.lineup.ui.screens.settings.SettingsScreen
 import br.edu.unirv.lineup.ui.theme.Paleta
 import kotlinx.coroutines.launch
 
 /**
- * Raiz do app: gaveta de navegação (RF001), barra superior e roteamento por estado.
+ * RF001: raiz do app, com o AppDrawer (menu lateral), a barra superior e o roteamento por estado.
  * É o único composable que conhece o MainViewModel; as telas recebem apenas estado e lambdas.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,13 +75,12 @@ fun AppRoot(vm: MainViewModel) {
     ModalNavigationDrawer(
         drawerState = gaveta,
         drawerContent = {
-            ModalDrawerSheet {
-                ConteudoDaGaveta(
-                    telaAtual = tela,
-                    online = vm.online,
-                    aoIr = ::ir
-                )
-            }
+            AppDrawer(
+                telaAtual = tela,
+                online = vm.online,
+                url = vm.urlBackend,
+                aoNavegar = ::ir
+            )
         }
     ) {
         Scaffold(
@@ -131,6 +103,12 @@ fun AppRoot(vm: MainViewModel) {
                         }
                     },
                     actions = {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (vm.online) Paleta.Online else Paleta.Offline,
+                            modifier = Modifier.size(10.dp)
+                        ) {}
+                        Spacer(Modifier.width(8.dp))
                         if (vm.carregando) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
@@ -180,11 +158,11 @@ fun AppRoot(vm: MainViewModel) {
                     aoSalvarBerco = vm::salvarBerco,
                     modifier = corpo
                 )
-                Screen.Bercos -> BercosScreen(vm.bercos, vm::salvarBerco, vm::excluirBerco, corpo)
-                Screen.Cargas -> CargasScreen(vm.cargas, vm::salvarCarga, vm::excluirCarga, corpo)
-                Screen.Navios -> NaviosScreen(vm.navios, vm::salvarNavio, vm::excluirNavio, corpo)
-                Screen.Mares -> MaresScreen(vm.mares, vm.mesSelecionadoId, vm::selecionarMes, vm::ativarMare, corpo)
-                Screen.Atracacoes -> AtracacoesScreen(
+                Screen.Bercos -> PortBerthsScreen(vm.bercos, vm::salvarBerco, vm::excluirBerco, corpo)
+                Screen.Cargas -> PortCargosScreen(vm.cargas, vm::salvarCarga, vm::excluirCarga, corpo)
+                Screen.Navios -> PortShipsScreen(vm.navios, vm::salvarNavio, vm::excluirNavio, corpo)
+                Screen.Mares -> PortTidesScreen(vm.mares, vm.mesSelecionadoId, vm::selecionarMes, vm::ativarMare, corpo)
+                Screen.Atracacoes -> PortArrivalsScreen(
                     atracacoes = vm.todasAtracacoes,
                     bercos = vm.bercos,
                     navios = vm.navios,
@@ -201,111 +179,7 @@ fun AppRoot(vm: MainViewModel) {
                     aoSalvarETestar = vm::salvarETestarConexao,
                     modifier = corpo
                 )
-                Screen.Pera -> RailPeraScreen(
-                    estado = vm.peraEstado,
-                    data = vm.peraData,
-                    hora = vm.peraHora,
-                    trens = vm.dailyTrains,
-                    ramais = vm.railBranches,
-                    eixos = vm.railAxesYards,
-                    aoMudarHora = vm::alterarPeraHora,
-                    aoMudarData = vm::alterarPeraData,
-                    modifier = corpo
-                )
-                Screen.MoegasAmvs -> RailBranchesScreen(vm.railBranches, vm::toggleRailBranchAmv, corpo)
-                Screen.EixosPatios -> RailAxesScreen(vm.railAxesYards, corpo)
-                Screen.Locomotivas -> RailLocomotivesScreen(
-                    vm.locomotives, vm.wagons, vm::salvarLocomotiva, vm::excluirLocomotiva,
-                    vm::salvarVagao, vm::excluirVagao, corpo
-                )
-                Screen.Vagoes -> RailWagonsScreen(vm.locomotives, vm.wagons, vm::salvarVagao, vm::excluirVagao, corpo)
-                Screen.Alocacao -> RailAllocationScreen(
-                    vm.allocations, vm.locomotives, vm.wagons, vm::salvarAlocacao, vm::excluirAlocacao, corpo
-                )
-                Screen.Chegadas -> RailArrivalsScreen(
-                    vm.railArrivals, vm.locomotives, vm::salvarChegada, vm::excluirChegada, corpo
-                )
-                Screen.Gantt -> HighwayGanttScreen(
-                    vm.highwayLines, vm.registeredTrucks, vm::addOrUpdateTruck, vm::deleteTruck, corpo
-                )
-                Screen.Docas -> HighwayDocksScreen(vm.highwayLines, corpo)
-                Screen.Setores -> HighwaySectorsScreen(vm.highwaySectors, vm.highwayLines, corpo)
-                Screen.Caminhoes -> HighwayTrucksScreen(
-                    vm.registeredTrucks, vm::addOrUpdateRegisteredTruck, vm::deleteRegisteredTruck, corpo
-                )
-                Screen.CargasRodoviarias -> HighwayCargosScreen(
-                    vm.highwayCargos, vm::addOrUpdateHighwayCargo, vm::deleteHighwayCargo, corpo
-                )
-                Screen.Agendamentos -> HighwayAppointmentsScreen(
-                    vm.highwayLines, vm.registeredTrucks, vm::addOrUpdateTruck, vm::deleteTruck, corpo
-                )
             }
-        }
-    }
-}
-
-@Composable
-private fun ConteudoDaGaveta(telaAtual: Screen, online: Boolean, aoIr: (Screen) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxWidth().background(Paleta.Marinho).padding(horizontal = 20.dp, vertical = 22.dp)
-        ) {
-            Text("Lineup Santos", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text(
-                "Gêmeo digital do Porto de Santos",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.72f)
-            )
-            Spacer(Modifier.height(14.dp))
-            PilulaDeStatus(online)
-        }
-
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-            listOf(GrupoMenu.PORTOS, GrupoMenu.FERROVIA, GrupoMenu.RODOVIA).forEach { grupo ->
-                Text(
-                    grupo.titulo,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
-                )
-                Screen.doGrupo(grupo).forEach { destino ->
-                    NavigationDrawerItem(
-                        label = { Text(destino.titulo) },
-                        selected = destino == telaAtual,
-                        onClick = { aoIr(destino) },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                    )
-                }
-            }
-        }
-
-        HorizontalDivider()
-        Row(
-            Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(onClick = { aoIr(Screen.Vagoes) }, modifier = Modifier.weight(1f)) {
-                Text("Modal Vagões", maxLines = 1)
-            }
-            OutlinedButton(onClick = { aoIr(Screen.Settings) }, modifier = Modifier.weight(1f)) {
-                Text("Configurações", maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PilulaDeStatus(online: Boolean) {
-    val cor = if (online) Paleta.Online else Paleta.Offline
-    Surface(shape = RoundedCornerShape(50), color = cor) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(8.dp)) {}
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (online) "API Online (LineupBackend)" else "Modo Local / Offline",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White
-            )
         }
     }
 }

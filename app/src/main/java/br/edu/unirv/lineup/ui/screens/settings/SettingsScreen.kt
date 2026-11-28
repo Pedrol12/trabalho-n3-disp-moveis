@@ -27,7 +27,7 @@ import br.edu.unirv.lineup.ResultadoConexao
 import br.edu.unirv.lineup.data.remote.BackendConfig
 import br.edu.unirv.lineup.ui.theme.Paleta
 
-/** RF002: URL do backend, presets e teste de conexão. */
+/** RF002: configuração dinâmica do endereço REST (URL, presets) e teste de conexão. */
 @Composable
 fun SettingsScreen(
     urlAtual: String,

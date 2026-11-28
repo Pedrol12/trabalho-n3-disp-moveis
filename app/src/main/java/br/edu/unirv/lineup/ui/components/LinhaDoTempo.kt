@@ -63,7 +63,7 @@ private val ALTURA_BARRA = 42.dp
 private val ZONA_BORDA = 16.dp
 
 /**
- * Timeline de 30 dias de um berço: dias de maré baixa sombreados, curva da maré ativa e barras
+ * RF003/RF004: timeline de 30 dias de um berço: dias de maré baixa sombreados, curva da maré ativa e barras
  * dos navios. Toque abre o diálogo; arrastar o corpo move; arrastar as bordas redimensiona.
  */
 @Composable
