@@ -2,13 +2,22 @@ package br.edu.unirv.lineup.data.remote
 
 import br.edu.unirv.lineup.data.model.Berth
 import br.edu.unirv.lineup.data.model.BerthRequest
+import br.edu.unirv.lineup.data.model.Locomotive
+import br.edu.unirv.lineup.data.model.LocomotiveArrival
+import br.edu.unirv.lineup.data.model.LocomotiveRequest
+import br.edu.unirv.lineup.data.model.PeraHourlyState
 import br.edu.unirv.lineup.data.model.PortCargo
+import br.edu.unirv.lineup.data.model.RailAxisYard
+import br.edu.unirv.lineup.data.model.RailTerminalBranch
 import br.edu.unirv.lineup.data.model.RegisteredVessel
 import br.edu.unirv.lineup.data.model.ShipSchedule
 import br.edu.unirv.lineup.data.model.ShipScheduleRequest
 import br.edu.unirv.lineup.data.model.ShipScheduleWindowUpdateRequest
 import br.edu.unirv.lineup.data.model.TideTable
 import br.edu.unirv.lineup.data.model.TideTableSummary
+import br.edu.unirv.lineup.data.model.Wagon
+import br.edu.unirv.lineup.data.model.WagonAllocation
+import br.edu.unirv.lineup.data.model.WagonRequest
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
@@ -179,4 +188,84 @@ object BackendApiClient {
 
     suspend fun ativarMare(id: Long): TideTableSummary =
         enviar("POST", montarUrl("api/port/tides", id.toString(), "activate"), null)
+
+    // ---------------------------------------------------------------- ferrovia: Pera e ramais (RF010 / RF011)
+
+    /** GET /api/rail/pera/state?date=aaaa-mm-dd&hour=h */
+    suspend fun obterEstadoPera(data: String, hora: Int): PeraHourlyState {
+        val url = montarUrl("api/rail/pera/state").newBuilder()
+            .addQueryParameter("date", data)
+            .addQueryParameter("hour", hora.toString())
+            .build()
+        return obter(url)
+    }
+
+    suspend fun listarRamais(): List<RailTerminalBranch> = obter(montarUrl("api/rail/branches"))
+
+    /** PATCH /api/rail/branches/{code}/amv?active=... Devolve o ramal atualizado (ou null se o corpo vier vazio). */
+    suspend fun toggleRailBranchAmv(codigo: String, ativo: Boolean): RailTerminalBranch? {
+        val url = montarUrl("api/rail/branches", codigo, "amv").newBuilder()
+            .addQueryParameter("active", ativo.toString())
+            .build()
+        return executar("PATCH", url, null, tipoDe<RailTerminalBranch>())
+    }
+
+    // ---------------------------------------------------------------- ferrovia: eixos e pátios (RF012)
+
+    suspend fun fetchAxesAndYards(): List<RailAxisYard> = obter(montarUrl("api/rail/axes-yards"))
+
+    // ---------------------------------------------------------------- ferrovia: locomotivas (RF013)
+
+    suspend fun listarLocomotivas(): List<Locomotive> = obter(montarUrl("api/rail/locomotives"))
+
+    suspend fun criarLocomotiva(req: LocomotiveRequest): Locomotive =
+        enviar("POST", montarUrl("api/rail/locomotives"), req)
+
+    suspend fun atualizarLocomotiva(codigo: String, req: LocomotiveRequest): Locomotive =
+        enviar("PUT", montarUrl("api/rail/locomotives", codigo), req)
+
+    suspend fun excluirLocomotiva(codigo: String) {
+        executar<Any>("DELETE", montarUrl("api/rail/locomotives", codigo))
+    }
+
+    // ---------------------------------------------------------------- ferrovia: vagões (RF014)
+
+    suspend fun listarVagoes(): List<Wagon> = obter(montarUrl("api/rail/wagons"))
+
+    suspend fun criarVagao(req: WagonRequest): Wagon = enviar("POST", montarUrl("api/rail/wagons"), req)
+
+    suspend fun atualizarVagao(codigo: String, req: WagonRequest): Wagon =
+        enviar("PUT", montarUrl("api/rail/wagons", codigo), req)
+
+    suspend fun excluirVagao(codigo: String) {
+        executar<Any>("DELETE", montarUrl("api/rail/wagons", codigo))
+    }
+
+    // ---------------------------------------------------------------- ferrovia: alocações (RF015)
+
+    suspend fun listarAlocacoes(): List<WagonAllocation> = obter(montarUrl("api/rail/allocations"))
+
+    suspend fun criarAlocacao(a: WagonAllocation): WagonAllocation =
+        enviar("POST", montarUrl("api/rail/allocations"), a)
+
+    suspend fun atualizarAlocacao(id: String, a: WagonAllocation): WagonAllocation =
+        enviar("PUT", montarUrl("api/rail/allocations", id), a)
+
+    suspend fun excluirAlocacao(id: String) {
+        executar<Any>("DELETE", montarUrl("api/rail/allocations", id))
+    }
+
+    // ---------------------------------------------------------------- ferrovia: chegadas (RF016)
+
+    suspend fun listarChegadas(): List<LocomotiveArrival> = obter(montarUrl("api/rail/arrivals"))
+
+    suspend fun criarChegada(c: LocomotiveArrival): LocomotiveArrival =
+        enviar("POST", montarUrl("api/rail/arrivals"), c)
+
+    suspend fun atualizarChegada(id: String, c: LocomotiveArrival): LocomotiveArrival =
+        enviar("PUT", montarUrl("api/rail/arrivals", id), c)
+
+    suspend fun excluirChegada(id: String) {
+        executar<Any>("DELETE", montarUrl("api/rail/arrivals", id))
+    }
 }

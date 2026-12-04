@@ -10,29 +10,45 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.edu.unirv.lineup.data.local.SantosPortDefaultData
+import br.edu.unirv.lineup.data.local.SantosRailDefaultData
 import br.edu.unirv.lineup.data.local.TideCsvParser
 import br.edu.unirv.lineup.data.model.Berth
 import br.edu.unirv.lineup.data.model.BerthRequest
 import br.edu.unirv.lineup.data.model.CargoCategory
 import br.edu.unirv.lineup.data.model.LineupRules
+import br.edu.unirv.lineup.data.model.Locomotive
+import br.edu.unirv.lineup.data.model.LocomotiveArrival
+import br.edu.unirv.lineup.data.model.LocomotiveRequest
+import br.edu.unirv.lineup.data.model.PeraHourlyState
 import br.edu.unirv.lineup.data.model.PortCargo
+import br.edu.unirv.lineup.data.model.RailAxisYard
+import br.edu.unirv.lineup.data.model.RailRules
+import br.edu.unirv.lineup.data.model.RailTerminalBranch
 import br.edu.unirv.lineup.data.model.RegisteredVessel
 import br.edu.unirv.lineup.data.model.ShipSchedule
 import br.edu.unirv.lineup.data.model.ShipScheduleRequest
 import br.edu.unirv.lineup.data.model.ShipScheduleWindowUpdateRequest
 import br.edu.unirv.lineup.data.model.StatusNavio
 import br.edu.unirv.lineup.data.model.TideTable
+import br.edu.unirv.lineup.data.model.TrainHourlySnapshot
+import br.edu.unirv.lineup.data.model.Wagon
+import br.edu.unirv.lineup.data.model.WagonAllocation
+import br.edu.unirv.lineup.data.model.WagonRequest
 import br.edu.unirv.lineup.data.remote.ApiException
 import br.edu.unirv.lineup.data.remote.BackendApiClient
 import br.edu.unirv.lineup.data.remote.BackendConfig
 import br.edu.unirv.lineup.ui.navigation.Screen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.LocalDate
+import java.time.LocalTime
 
 data class ResultadoConexao(val sucesso: Boolean, val texto: String)
 
@@ -70,6 +86,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val cargas = mutableStateListOf<PortCargo>()
     val mares = mutableStateListOf<TideTable>()
 
+    // ------------------------------------------------------------------ dados da ferrovia
+
+    /** RF010: data e hora consultadas na Pera (00h a 23h). */
+    var peraData by mutableStateOf<LocalDate>(LocalDate.now())
+        private set
+    var peraHora by mutableIntStateOf(LocalTime.now().hour)
+        private set
+    var peraEstado by mutableStateOf<PeraHourlyState?>(null)
+        private set
+    val trensDoDia = mutableStateListOf<TrainHourlySnapshot>()
+    val ramais = mutableStateListOf<RailTerminalBranch>()
+    val eixosPatios = mutableStateListOf<RailAxisYard>()
+    val locomotivas = mutableStateListOf<Locomotive>()
+    val vagoes = mutableStateListOf<Wagon>()
+    val alocacoes = mutableStateListOf<WagonAllocation>()
+    val chegadas = mutableStateListOf<LocomotiveArrival>()
+
+    /** RF014: o modal de vagões é global (menu lateral, tela Vagões e cartão da locomotiva). */
+    var modalVagoesAberto by mutableStateOf(false)
+        private set
+    var modalVagoesLocomotiva by mutableStateOf<String?>(null)
+        private set
+
+    /** Enquanto o usuário não escolhe outra data, a Pera abre na data das janelas de chegada do backend. */
+    private var peraDataEscolhida = false
+    private var jobPera: Job? = null
 
     // ------------------------------------------------------------------ filtros / paginação
 
@@ -113,6 +155,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bercos.flatMap { b -> b.schedules.map { it.copy(berthId = b.id, berthName = b.name) } }
     }
 
+    /** RF009: cada atracação junto do seu berço (setor e ordem do berço para a lista consolidada). */
+    val atracacoesComBerco: List<Pair<Berth, ShipSchedule>> by derivedStateOf {
+        bercos.flatMap { b -> b.schedules.map { b to it.copy(berthId = b.id, berthName = b.name) } }
+    }
+
     private fun correspondeABusca(b: Berth, q: String): Boolean =
         b.id.lowercase().contains(q) || b.name.lowercase().contains(q) ||
             b.sectorName.lowercase().contains(q) || b.category.rotulo.lowercase().contains(q) ||
@@ -130,6 +177,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navegarPara(tela: Screen) {
         telaAtual = tela
+        // RF014: o item "Vagões" do menu abre direto o modal de gestão de vagões.
+        if (tela == Screen.Vagoes) abrirModalVagoes(null)
     }
 
     fun consumirMensagem() {
@@ -202,6 +251,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             mares.clear(); mares.addAll(dados.mares)
             online = true
             ajustarSelecaoDeMes()
+            carregarFerrovia()
             return true
         } catch (e: ApiException) {
             usarDadosLocais(e.message)
@@ -231,6 +281,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             mares.clear(); mares.addAll(tabuas)
             ajustarSelecaoDeMes()
         }
+        if ((ramais.isEmpty() && locomotivas.isEmpty()) || estavaOnline) usarFerroviaLocal()
     }
 
     private fun ajustarSelecaoDeMes() {
@@ -279,10 +330,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ------------------------------------------------------------------ operação genérica
 
     /**
-     * Executa [remoto] quando online (e recarrega tudo depois); quando offline, ou se a rede falhar,
+     * Executa [remoto] quando online (e depois [recarregar], por padrão tudo); quando offline, ou se a rede falhar,
      * aplica [local] apenas na memória do aparelho. Erros HTTP viram Snackbar e os dados são recarregados.
      */
-    private fun operar(descricao: String, remoto: suspend () -> Unit, local: () -> Unit) {
+    private fun operar(
+        descricao: String,
+        remoto: suspend () -> Unit,
+        local: () -> Unit,
+        recarregar: suspend () -> Unit = { carregarDoServidor() }
+    ) {
         viewModelScope.launch {
             if (!online) {
                 local()
@@ -293,10 +349,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 withContext(Dispatchers.IO) { remoto() }
                 mensagem = "$descricao concluído."
-                carregarDoServidor()
+                recarregar()
             } catch (e: ApiException) {
                 mensagem = e.message ?: "Erro ${e.codigo} do servidor."
-                carregarDoServidor()
+                recarregar()
             } catch (e: IOException) {
                 online = false
                 local()
@@ -537,4 +593,336 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ------------------------------------------------------------------ ferrovia: carga de dados (RF010 a RF016)
+
+    private class DadosFerrovia(
+        val ramais: List<RailTerminalBranch>,
+        val eixos: List<RailAxisYard>,
+        val locomotivas: List<Locomotive>,
+        val vagoes: List<Wagon>,
+        val alocacoes: List<WagonAllocation>,
+        val chegadas: List<LocomotiveArrival>
+    )
+
+    /** Busca o módulo Ferrovia no servidor. Uma falha aqui não derruba o módulo Portos: só gera aviso. */
+    private suspend fun carregarFerrovia() {
+        try {
+            val dados = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val r = async { BackendApiClient.listarRamais() }
+                    val e = async { BackendApiClient.fetchAxesAndYards() }
+                    val l = async { BackendApiClient.listarLocomotivas() }
+                    val v = async { BackendApiClient.listarVagoes() }
+                    val a = async { BackendApiClient.listarAlocacoes() }
+                    val c = async { BackendApiClient.listarChegadas() }
+                    DadosFerrovia(r.await(), e.await(), l.await(), v.await(), a.await(), c.await())
+                }
+            }
+            ramais.clear(); ramais.addAll(dados.ramais)
+            eixosPatios.clear(); eixosPatios.addAll(dados.eixos)
+            locomotivas.clear(); locomotivas.addAll(dados.locomotivas)
+            vagoes.clear(); vagoes.addAll(dados.vagoes)
+            alocacoes.clear(); alocacoes.addAll(dados.alocacoes)
+            chegadas.clear(); chegadas.addAll(dados.chegadas)
+            if (!peraDataEscolhida) RailRules.dataDoCenario(dados.chegadas)?.let { peraData = it }
+            val estado = withContext(Dispatchers.IO) { BackendApiClient.obterEstadoPera(peraData.toString(), peraHora) }
+            aplicarEstadoPera(estado)
+        } catch (e: ApiException) {
+            avisarFalhaFerrovia(e.message ?: "erro ${e.codigo} do servidor")
+        } catch (e: IOException) {
+            avisarFalhaFerrovia("falha de rede (${e.message ?: "sem resposta"})")
+        } catch (e: RuntimeException) {
+            avisarFalhaFerrovia("erro inesperado (${e.message})")
+        }
+    }
+
+    private fun avisarFalhaFerrovia(motivo: String) {
+        if (ramais.isEmpty() && locomotivas.isEmpty()) {
+            usarFerroviaLocal()
+            mensagem = "Ferrovia: $motivo. Exibindo dados locais de contingência."
+        } else {
+            mensagem = "Ferrovia: $motivo."
+        }
+    }
+
+    /** RN025: amostra local da Ferrovia (e estado da Pera calculado no aparelho) quando o servidor não responde. */
+    private fun usarFerroviaLocal() {
+        ramais.clear(); ramais.addAll(SantosRailDefaultData.ramais())
+        eixosPatios.clear(); eixosPatios.addAll(SantosRailDefaultData.eixosPatios())
+        locomotivas.clear(); locomotivas.addAll(SantosRailDefaultData.locomotivas())
+        vagoes.clear(); vagoes.addAll(SantosRailDefaultData.vagoes())
+        alocacoes.clear(); alocacoes.addAll(SantosRailDefaultData.alocacoes())
+        chegadas.clear(); chegadas.addAll(SantosRailDefaultData.chegadas(peraData, LocalTime.now().hour))
+        aplicarEstadoPera(SantosRailDefaultData.estadoDaPera(peraData, peraHora, ramais))
+    }
+
+    private fun aplicarEstadoPera(estado: PeraHourlyState) {
+        peraEstado = estado
+        trensDoDia.clear(); trensDoDia.addAll(estado.dailySchedule.sortedBy { it.arrivalHour })
+    }
+
+    // ------------------------------------------------------------------ ferrovia: Pera hora a hora (RF010 / RN011)
+
+    fun alterarPeraHora(hora: Int) {
+        val nova = RailRules.horaValida(hora)
+        if (nova == peraHora && peraEstado != null) return
+        peraHora = nova
+        consultarPera()
+    }
+
+    fun alterarPeraData(data: LocalDate) {
+        peraDataEscolhida = true
+        if (data == peraData && peraEstado != null) return
+        peraData = data
+        consultarPera()
+    }
+
+    /**
+     * GET /api/rail/pera/state com um pequeno atraso, para não disparar uma chamada a cada passo do Slider
+     * ou do arraste no Canvas. Offline, o estado é calculado no aparelho.
+     */
+    private fun consultarPera(atrasoMs: Long = 250) {
+        jobPera?.cancel()
+        if (!online) {
+            aplicarEstadoPera(SantosRailDefaultData.estadoDaPera(peraData, peraHora, ramais))
+            return
+        }
+        jobPera = viewModelScope.launch {
+            delay(atrasoMs)
+            try {
+                val estado = withContext(Dispatchers.IO) { BackendApiClient.obterEstadoPera(peraData.toString(), peraHora) }
+                aplicarEstadoPera(estado)
+            } catch (e: CancellationException) {
+                throw e // consulta substituída por outra (Slider, arraste ou data): não é erro
+            } catch (e: ApiException) {
+                mensagem = "Pera: ${e.message ?: "erro ${e.codigo} do servidor"}"
+            } catch (e: IOException) {
+                online = false
+                aplicarEstadoPera(SantosRailDefaultData.estadoDaPera(peraData, peraHora, ramais))
+                mensagem = "Sem conexão com o backend: estado da Pera calculado no aparelho."
+            } catch (e: RuntimeException) {
+                mensagem = "Pera: erro inesperado (${e.message})."
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ ferrovia: moegas e chaves AMV (RF011 / RN015)
+
+    private fun substituirRamal(code: String, transformar: (RailTerminalBranch) -> RailTerminalBranch) {
+        val i = ramais.indexOfFirst { it.code == code }
+        if (i >= 0) ramais[i] = transformar(ramais[i])
+    }
+
+    /**
+     * RN015: o Switch envia na hora PATCH /api/rail/branches/{code}/amv?active=... O ramal é trocado por uma
+     * cópia (copy) e o diagrama da Pera é atualizado. Se o servidor recusar, a chave volta ao estado anterior.
+     */
+    fun toggleRailBranchAmv(code: String, active: Boolean) {
+        val anterior = ramais.firstOrNull { it.code == code } ?: return
+        substituirRamal(code) { it.copy(switchActive = active) }
+        val acao = if (active) "ativado" else "desativado"
+        if (!online) {
+            consultarPera(0)
+            mensagem = "Modo offline: AMV $code $acao apenas neste aparelho."
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val atualizado = withContext(Dispatchers.IO) { BackendApiClient.toggleRailBranchAmv(code, active) }
+                val ativo = atualizado?.switchActive ?: active
+                substituirRamal(code) { it.copy(switchActive = ativo) }
+                mensagem = "AMV $code ${if (ativo) "ativado" else "desativado"}."
+                consultarPera(0)
+            } catch (e: ApiException) {
+                substituirRamal(code) { anterior }
+                mensagem = (e.message ?: "Erro ${e.codigo} do servidor.") + " A chave voltou ao estado anterior."
+            } catch (e: IOException) {
+                online = false
+                consultarPera(0)
+                mensagem = "Sem conexão com o backend: AMV $code $acao apenas neste aparelho."
+            } catch (e: RuntimeException) {
+                substituirRamal(code) { anterior }
+                mensagem = "Erro inesperado: ${e.message}. A chave voltou ao estado anterior."
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ ferrovia: locomotivas (RF013 / RN013)
+
+    fun salvarLocomotiva(req: LocomotiveRequest, nova: Boolean) {
+        val limpa = LocomotiveRequest(req.locomotiveCode.trim(), req.modelPower.trim(), req.operatorAxis.trim())
+        if (limpa.locomotiveCode.isBlank() || limpa.modelPower.isBlank() || limpa.operatorAxis.isBlank()) {
+            mensagem = "Informe código, modelo, potência e operador da locomotiva."
+            return
+        }
+        if (nova && locomotivas.any { it.locomotiveCode.equals(limpa.locomotiveCode, ignoreCase = true) }) {
+            mensagem = "Já existe uma locomotiva com o código ${limpa.locomotiveCode}."
+            return
+        }
+        operar(
+            if (nova) "Cadastro da locomotiva ${limpa.locomotiveCode}" else "Alteração da locomotiva ${limpa.locomotiveCode}",
+            remoto = {
+                if (nova) BackendApiClient.criarLocomotiva(limpa)
+                else BackendApiClient.atualizarLocomotiva(limpa.locomotiveCode, limpa)
+            },
+            local = {
+                val i = locomotivas.indexOfFirst { it.locomotiveCode == limpa.locomotiveCode }
+                if (i >= 0) {
+                    locomotivas[i] = locomotivas[i].copy(modelPower = limpa.modelPower, operatorAxis = limpa.operatorAxis)
+                } else {
+                    locomotivas.add(Locomotive(limpa.locomotiveCode, limpa.modelPower, limpa.operatorAxis))
+                }
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    /** RN024: ao excluir a locomotiva, os vagões e as alocações dela saem também da lista local. */
+    fun excluirLocomotiva(codigo: String) {
+        operar(
+            "Exclusão da locomotiva $codigo",
+            remoto = { BackendApiClient.excluirLocomotiva(codigo) },
+            local = {
+                locomotivas.removeAll { it.locomotiveCode == codigo }
+                vagoes.removeAll { it.locomotiveCode == codigo }
+                alocacoes.removeAll { it.locomotiveCode == codigo }
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    // ------------------------------------------------------------------ ferrovia: vagões (RF014 / RN010)
+
+    fun abrirModalVagoes(locomotiva: String?) {
+        modalVagoesLocomotiva = locomotiva
+        modalVagoesAberto = true
+    }
+
+    fun fecharModalVagoes() {
+        modalVagoesAberto = false
+    }
+
+    fun salvarVagao(req: WagonRequest, novo: Boolean) {
+        val limpo = req.copy(
+            wagonCode = req.wagonCode.trim(),
+            product = req.product.trim(),
+            capacity = req.capacity.trim(),
+            originTerminal = req.originTerminal.trim(),
+            destinationTerminal = req.destinationTerminal.trim(),
+            locomotiveCode = req.locomotiveCode?.trim()?.ifBlank { null }
+        )
+        if (listOf(limpo.wagonCode, limpo.product, limpo.capacity, limpo.originTerminal, limpo.destinationTerminal).any { it.isBlank() }) {
+            mensagem = "Informe código, produto, capacidade, origem e destino do vagão."
+            return
+        }
+        if (novo && vagoes.any { it.wagonCode.equals(limpo.wagonCode, ignoreCase = true) }) {
+            mensagem = "Já existe um vagão com o código ${limpo.wagonCode}."
+            return
+        }
+        val naLocomotiva = vagoes.count { it.locomotiveCode == limpo.locomotiveCode && it.wagonCode != limpo.wagonCode }
+        if (limpo.locomotiveCode != null && RailRules.atingiuLimiteDeVagoes(naLocomotiva)) {
+            mensagem = "A locomotiva ${limpo.locomotiveCode} já tem ${RailRules.MAX_VAGOES_COMPOSICAO} vagões (limite do supertrem)."
+            return
+        }
+        operar(
+            if (novo) "Cadastro do vagão ${limpo.wagonCode}" else "Alteração do vagão ${limpo.wagonCode}",
+            remoto = {
+                if (novo) BackendApiClient.criarVagao(limpo) else BackendApiClient.atualizarVagao(limpo.wagonCode, limpo)
+            },
+            local = {
+                val v = Wagon(
+                    limpo.wagonCode, limpo.product, limpo.capacity,
+                    limpo.originTerminal, limpo.destinationTerminal, limpo.locomotiveCode
+                )
+                val i = vagoes.indexOfFirst { it.wagonCode == v.wagonCode }
+                if (i >= 0) vagoes[i] = v else vagoes.add(v)
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    fun excluirVagao(codigo: String) {
+        operar(
+            "Remoção do vagão $codigo",
+            remoto = { BackendApiClient.excluirVagao(codigo) },
+            local = {
+                vagoes.removeAll { it.wagonCode == codigo }
+                alocacoes.removeAll { it.wagonCode == codigo }
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    // ------------------------------------------------------------------ ferrovia: alocação em composições (RF015 / RN012)
+
+    fun salvarAlocacao(alocacao: WagonAllocation, nova: Boolean) {
+        val erro = RailRules.validarAlocacao(alocacao, alocacoes)
+        if (erro != null) {
+            mensagem = erro
+            return
+        }
+        // O id é gerado aqui (maior + 1) para não colidir com ids de alocações já excluídas.
+        val salva = if (nova) {
+            alocacao.copy(allocationId = RailRules.proximoId("ALC-", alocacoes.map { it.allocationId }, 0, 3))
+        } else {
+            alocacao
+        }
+        operar(
+            if (nova) "Alocação do vagão ${salva.wagonCode}" else "Alteração da alocação ${salva.allocationId}",
+            remoto = {
+                if (nova) BackendApiClient.criarAlocacao(salva)
+                else BackendApiClient.atualizarAlocacao(salva.allocationId, salva)
+            },
+            local = {
+                val i = alocacoes.indexOfFirst { it.allocationId == salva.allocationId }
+                if (i >= 0) alocacoes[i] = salva else alocacoes.add(salva)
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    fun excluirAlocacao(id: String) {
+        operar(
+            "Exclusão da alocação $id",
+            remoto = { BackendApiClient.excluirAlocacao(id) },
+            local = { alocacoes.removeAll { it.allocationId == id } },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    // ------------------------------------------------------------------ ferrovia: chegadas de locomotivas (RF016)
+
+    fun salvarChegada(chegada: LocomotiveArrival, nova: Boolean) {
+        val erro = RailRules.validarChegada(chegada)
+        if (erro != null) {
+            mensagem = erro
+            return
+        }
+        val salva = if (nova) {
+            chegada.copy(arrivalId = RailRules.proximoId("ARR-", chegadas.map { it.arrivalId }, 100, 3))
+        } else {
+            chegada
+        }
+        operar(
+            if (nova) "Cadastro da chegada ${salva.arrivalId}" else "Alteração da chegada ${salva.arrivalId}",
+            remoto = {
+                if (nova) BackendApiClient.criarChegada(salva)
+                else BackendApiClient.atualizarChegada(salva.arrivalId, salva)
+            },
+            local = {
+                val i = chegadas.indexOfFirst { it.arrivalId == salva.arrivalId }
+                if (i >= 0) chegadas[i] = salva else chegadas.add(salva)
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
+    fun excluirChegada(id: String) {
+        operar(
+            "Exclusão da chegada $id",
+            remoto = { BackendApiClient.excluirChegada(id) },
+            local = { chegadas.removeAll { it.arrivalId == id } },
+            recarregar = { carregarFerrovia() }
+        )
+    }
 }

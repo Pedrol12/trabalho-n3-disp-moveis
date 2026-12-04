@@ -34,12 +34,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.edu.unirv.lineup.MainViewModel
+import br.edu.unirv.lineup.data.model.RailRules
 import br.edu.unirv.lineup.ui.screens.port.PortArrivalsScreen
 import br.edu.unirv.lineup.ui.screens.port.PortBerthsScreen
 import br.edu.unirv.lineup.ui.screens.port.PortCargosScreen
 import br.edu.unirv.lineup.ui.screens.port.LineupScreen
 import br.edu.unirv.lineup.ui.screens.port.PortTidesScreen
 import br.edu.unirv.lineup.ui.screens.port.PortShipsScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailAllocationScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailArrivalsScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailAxesScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailBranchesScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailLocomotivesScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailPeraScreen
+import br.edu.unirv.lineup.ui.screens.rail.RailWagonsScreen
+import br.edu.unirv.lineup.ui.screens.rail.WagonsManagementModal
 import br.edu.unirv.lineup.ui.screens.settings.SettingsScreen
 import br.edu.unirv.lineup.ui.theme.Paleta
 import kotlinx.coroutines.launch
@@ -79,7 +88,11 @@ fun AppRoot(vm: MainViewModel) {
                 telaAtual = tela,
                 online = vm.online,
                 url = vm.urlBackend,
-                aoNavegar = ::ir
+                aoNavegar = ::ir,
+                aoAbrirModalVagoes = {
+                    vm.abrirModalVagoes(null)
+                    escopo.launch { gaveta.close() }
+                }
             )
         }
     ) {
@@ -163,13 +176,54 @@ fun AppRoot(vm: MainViewModel) {
                 Screen.Navios -> PortShipsScreen(vm.navios, vm::salvarNavio, vm::excluirNavio, corpo)
                 Screen.Mares -> PortTidesScreen(vm.mares, vm.mesSelecionadoId, vm::selecionarMes, vm::ativarMare, corpo)
                 Screen.Atracacoes -> PortArrivalsScreen(
-                    atracacoes = vm.todasAtracacoes,
+                    atracacoes = vm.atracacoesComBerco,
                     bercos = vm.bercos,
                     navios = vm.navios,
                     cargas = vm.cargas,
                     diasMareBaixa = vm.diasMareBaixa,
                     aoSalvar = vm::salvarAtracacao,
                     aoExcluir = vm::excluirAtracacao,
+                    modifier = corpo
+                )
+                Screen.Pera -> RailPeraScreen(
+                    estado = vm.peraEstado,
+                    data = vm.peraData,
+                    hora = vm.peraHora,
+                    trens = vm.trensDoDia,
+                    ramais = vm.ramais,
+                    eixos = vm.eixosPatios,
+                    aoMudarHora = vm::alterarPeraHora,
+                    aoMudarData = vm::alterarPeraData,
+                    aoAlternarAmv = vm::toggleRailBranchAmv,
+                    modifier = corpo
+                )
+                Screen.Moegas -> RailBranchesScreen(vm.ramais, vm::toggleRailBranchAmv, corpo)
+                Screen.EixosPatios -> RailAxesScreen(vm.eixosPatios, corpo)
+                Screen.Locomotivas -> RailLocomotivesScreen(
+                    locomotivas = vm.locomotivas,
+                    vagoes = vm.vagoes,
+                    aoSalvar = vm::salvarLocomotiva,
+                    aoExcluir = vm::excluirLocomotiva,
+                    aoAbrirVagoes = vm::abrirModalVagoes,
+                    modifier = corpo
+                )
+                Screen.Vagoes -> RailWagonsScreen(vm.locomotivas, vm.vagoes, vm::abrirModalVagoes, corpo)
+                Screen.Alocacao -> RailAllocationScreen(
+                    alocacoes = vm.alocacoes,
+                    locomotivas = vm.locomotivas,
+                    vagoes = vm.vagoes,
+                    ramais = vm.ramais,
+                    aoSalvar = vm::salvarAlocacao,
+                    aoExcluir = vm::excluirAlocacao,
+                    modifier = corpo
+                )
+                Screen.Chegadas -> RailArrivalsScreen(
+                    chegadas = vm.chegadas,
+                    locomotivas = vm.locomotivas,
+                    ramais = vm.ramais,
+                    dataPadrao = RailRules.formatarData(vm.peraData),
+                    aoSalvar = vm::salvarChegada,
+                    aoExcluir = vm::excluirChegada,
                     modifier = corpo
                 )
                 Screen.Settings -> SettingsScreen(
@@ -180,6 +234,18 @@ fun AppRoot(vm: MainViewModel) {
                     modifier = corpo
                 )
             }
+        }
+
+        // RF014: modal de vagões global (menu "Vagões", atalho "Modal Vagões" e cartão da locomotiva).
+        if (vm.modalVagoesAberto) {
+            WagonsManagementModal(
+                locomotivas = vm.locomotivas,
+                vagoes = vm.vagoes,
+                locomotivaInicial = vm.modalVagoesLocomotiva,
+                aoSalvarVagao = vm::salvarVagao,
+                aoExcluirVagao = vm::excluirVagao,
+                aoFechar = vm::fecharModalVagoes
+            )
         }
     }
 }

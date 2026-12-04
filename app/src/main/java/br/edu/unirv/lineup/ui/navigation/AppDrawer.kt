@@ -31,11 +31,18 @@ import androidx.compose.ui.unit.dp
 import br.edu.unirv.lineup.ui.theme.Paleta
 
 /**
- * RF001: menu lateral global com indicador de API (Online/Offline + URL atual) no topo
- * e navegação entre as telas do módulo de Portos.
+ * RF001: menu lateral global com indicador de API (Online/Offline + URL atual) no topo,
+ * navegação entre as telas dos módulos de Portos e Ferrovia e atalhos fixos no rodapé
+ * (Modal Vagões, RF014, e Configurações).
  */
 @Composable
-fun AppDrawer(telaAtual: Screen, online: Boolean, url: String, aoNavegar: (Screen) -> Unit) {
+fun AppDrawer(
+    telaAtual: Screen,
+    online: Boolean,
+    url: String,
+    aoNavegar: (Screen) -> Unit,
+    aoAbrirModalVagoes: () -> Unit
+) {
     ModalDrawerSheet {
         Column(Modifier.fillMaxSize()) {
             Column(
@@ -59,7 +66,7 @@ fun AppDrawer(telaAtual: Screen, online: Boolean, url: String, aoNavegar: (Scree
             }
     
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-                listOf(GrupoMenu.PORTOS).forEach { grupo ->
+                listOf(GrupoMenu.PORTOS, GrupoMenu.FERROVIA).forEach { grupo ->
                     Text(
                         grupo.titulo,
                         style = MaterialTheme.typography.labelSmall,
@@ -78,11 +85,14 @@ fun AppDrawer(telaAtual: Screen, online: Boolean, url: String, aoNavegar: (Scree
             }
     
             HorizontalDivider()
-            Row(
+            Column(
                 Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = { aoNavegar(Screen.Settings) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = aoAbrirModalVagoes, modifier = Modifier.fillMaxWidth()) {
+                    Text("Modal Vagões", maxLines = 1)
+                }
+                OutlinedButton(onClick = { aoNavegar(Screen.Settings) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Configurações", maxLines = 1)
                 }
             }
