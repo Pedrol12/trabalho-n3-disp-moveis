@@ -287,6 +287,7 @@ fun VesselDialog(
     aoFechar: () -> Unit
 ) {
     val chave = navio?.imoCode ?: "novo"
+    var imo by rememberSaveable(chave) { mutableStateOf(navio?.imoCode.orEmpty()) }
     var nome by rememberSaveable(chave) { mutableStateOf(navio?.shipName.orEmpty()) }
     var classe by rememberSaveable(chave) { mutableStateOf(navio?.vesselClass.orEmpty()) }
     var calado by rememberSaveable(chave) { mutableStateOf(navio?.maxDraftMeters.orEmpty()) }
@@ -300,6 +301,10 @@ fun VesselDialog(
         title = { Text(if (navio == null) "Novo navio" else "Editar ${navio.imoCode}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    imo, { imo = it.uppercase().trim() }, label = { Text("Código IMO (IMO-1234567)") },
+                    singleLine = true, enabled = navio == null, modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(nome, { nome = it }, label = { Text("Nome do navio") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(classe, { classe = it }, label = { Text("Classe") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(calado, { calado = it }, label = { Text("Calado máximo (m)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -314,12 +319,14 @@ fun VesselDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                if (nome.isBlank()) {
+                if (navio == null && !Regex("IMO-[0-9]{7}").matches(imo)) {
+                    erro = "IMO inválido. Use o formato IMO-XXXXXXX (7 dígitos)."
+                } else if (nome.isBlank()) {
                     erro = "Informe o nome do navio."
                 } else {
                     aoSalvar(
                         RegisteredVessel(
-                            navio?.imoCode.orEmpty(), nome.trim(), classe.trim(), calado.trim(),
+                            imo, nome.trim(), classe.trim(), calado.trim(),
                             toneladas.toIntOrNull() ?: 0, descarga.trim(), carga.trim()
                         ),
                         navio == null

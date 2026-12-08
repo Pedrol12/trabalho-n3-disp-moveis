@@ -118,7 +118,9 @@ fun TopologiaDaPera(
     aoTocarMoega: (String?) -> Unit,
     aoTocarTrem: (String?) -> Unit,
     aoMudarHora: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mrsInterditado: Boolean = false,
+    rumoInterditado: Boolean = false
 ) {
     val medidor = rememberTextMeasurer()
     val ramaisAtuais by rememberUpdatedState(ramais)
@@ -182,6 +184,15 @@ fun TopologiaDaPera(
         texto(medidor, "Cremalheira (SP/MG)", Offset(4.dp.toPx(), 16.dp.toPx()), pequeno, 0f, 0f)
         texto(medidor, "Eixo 2: Rumo", Offset(size.width - 4.dp.toPx(), 2.dp.toPx()), rotulo.copy(color = CorEixoRumo), 1f, 0f)
         texto(medidor, "Mairinque (MT/GO)", Offset(size.width - 4.dp.toPx(), 16.dp.toPx()), pequeno, 1f, 0f)
+
+        if (mrsInterditado) {
+            drawLine(Color.Red, g.inicioMrs, g.juncao, strokeWidth = espessura * 1.6f, cap = StrokeCap.Round)
+            texto(medidor, "INTERDITADO", Offset(4.dp.toPx(), 30.dp.toPx()), rotulo.copy(color = Color.Red), 0f, 0f)
+        }
+        if (rumoInterditado) {
+            drawLine(Color.Red, g.inicioRumo, g.juncao, strokeWidth = espessura * 1.6f, cap = StrokeCap.Round)
+            texto(medidor, "INTERDITADO", Offset(size.width - 4.dp.toPx(), 30.dp.toPx()), rotulo.copy(color = Color.Red), 1f, 0f)
+        }
 
         // Acesso à Pera (pescoço): entra cheio pela esquerda e retorna vazio pela direita
         drawLine(corVia, g.juncao, g.entrada, strokeWidth = espessura * 0.8f, cap = StrokeCap.Round)

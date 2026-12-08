@@ -475,6 +475,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    /** TC-04.03: muda a condição de um dia inteiro da tábua. */
+    fun alterarDiaDaMare(id: Long, dia: Int, alta: Boolean) {
+        val altura = if (alta) 1.5 else 0.3
+        operar(
+            "Condição do dia $dia",
+            remoto = { BackendApiClient.alterarDiaDaMare(id, dia, altura, alta) },
+            local = {
+                val novas = mares.map { t ->
+                    if (t.id != id) t else t.copy(measurements = t.measurements.map {
+                        if (it.dayNumber == dia) it.copy(heightMeters = altura, highTide = alta) else it
+                    })
+                }
+                mares.clear(); mares.addAll(novas)
+            }
+        )
+    }
+
+    /** TC-07.03: interdita ou libera um eixo ou pátio. */
+    fun alterarStatusDoEixo(code: String, status: String) {
+        val atual = eixosPatios.firstOrNull { it.code == code } ?: return
+        val novo = atual.copy(operationalStatus = status)
+        operar(
+            "Status do eixo $code",
+            remoto = { BackendApiClient.atualizarEixo(novo) },
+            local = {
+                val i = eixosPatios.indexOfFirst { it.code == code }
+                if (i >= 0) eixosPatios[i] = novo
+            },
+            recarregar = { carregarFerrovia() }
+        )
+    }
+
     // ------------------------------------------------------------------ atracações (RF003/RF004/RF009)
 
     private fun requisicaoParaAtracacao(id: Long?, req: ShipScheduleRequest): ShipSchedule {
