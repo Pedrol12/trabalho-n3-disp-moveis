@@ -1,5 +1,17 @@
 package br.edu.unirv.lineup.ui.screens.rail
 
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,6 +84,9 @@ private fun CartaoRamal(r: RailTerminalBranch, aoAlternarAmv: (String, Boolean) 
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
+        val prefs = LocalContext.current.getSharedPreferences("previsao_moegas", Context.MODE_PRIVATE)
+        var digitado by remember(r.code) { mutableStateOf(prefs.getString(r.code, "").orEmpty()) }
+        var previsao by remember(r.code) { mutableStateOf(prefs.getString(r.code, "").orEmpty().toIntOrNull()) }
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(r.code, style = MaterialTheme.typography.titleMedium)
@@ -96,6 +111,26 @@ private fun CartaoRamal(r: RailTerminalBranch, aoAlternarAmv: (String, Boolean) 
                     style = MaterialTheme.typography.labelMedium,
                     color = if (r.switchActive) Paleta.Online else Paleta.Offline
                 )
+            }
+        }
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+            OutlinedTextField(
+                digitado, { digitado = it.filter(Char::isDigit).take(5) },
+                label = { Text("Previsão diária (vagões)") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(onClick = {
+                previsao = digitado.toIntOrNull()
+                prefs.edit().putString(r.code, digitado).apply()
+            }) { Text("Salvar previsão") }
+            previsao?.takeIf { it > r.capacityCarsPerDay }?.let {
+                Surface(color = Color(0xFFFFE082), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "⚠ Sobrecarga: previsão de $it vagões excede a capacidade de ${r.capacityCarsPerDay} vagões/dia.",
+                        color = Color.Black, modifier = Modifier.padding(10.dp)
+                    )
+                }
             }
         }
     }

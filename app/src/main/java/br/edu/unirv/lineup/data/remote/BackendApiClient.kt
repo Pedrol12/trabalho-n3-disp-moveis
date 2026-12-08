@@ -189,6 +189,12 @@ object BackendApiClient {
     suspend fun ativarMare(id: Long): TideTableSummary =
         enviar("POST", montarUrl("api/port/tides", id.toString(), "activate"), null)
 
+    suspend fun alterarDiaDaMare(id: Long, dia: Int, altura: Double, alta: Boolean): TideTableSummary =
+        enviar(
+            "PATCH", montarUrl("api/port/tides", id.toString(), "day-status"),
+            mapOf("day" to dia, "baseHeightMeters" to altura, "highTide" to alta)
+        )
+
     // ---------------------------------------------------------------- ferrovia: Pera e ramais (RF010 / RF011)
 
     /** GET /api/rail/pera/state?date=aaaa-mm-dd&hour=h */
@@ -213,6 +219,9 @@ object BackendApiClient {
     // ---------------------------------------------------------------- ferrovia: eixos e pátios (RF012)
 
     suspend fun fetchAxesAndYards(): List<RailAxisYard> = obter(montarUrl("api/rail/axes-yards"))
+
+    suspend fun atualizarEixo(eixo: RailAxisYard): RailAxisYard =
+        enviar("PUT", montarUrl("api/rail/axes-yards", eixo.code), eixo)
 
     // ---------------------------------------------------------------- ferrovia: locomotivas (RF013)
 

@@ -1,5 +1,6 @@
 package br.edu.unirv.lineup.ui.screens.rail
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,11 @@ import br.edu.unirv.lineup.ui.theme.Paleta
 
 /** RF012: eixos tronco de descida da Serra (MRS e Rumo) e pátios de triagem da FIPS (somente consulta). */
 @Composable
-fun RailAxesScreen(eixos: List<RailAxisYard>, modifier: Modifier = Modifier) {
+fun RailAxesScreen(
+    eixos: List<RailAxisYard>,
+    aoAlterarStatus: (String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val (troncos, patios) = eixos.partition { RailRules.ehEixoTronco(it) }
 
     LazyColumn(
@@ -44,20 +49,30 @@ fun RailAxesScreen(eixos: List<RailAxisYard>, modifier: Modifier = Modifier) {
                 CartaoKpi("AMVs", eixos.sumOf { it.switchAmvCount }.toString(), Modifier.weight(1f))
             }
         }
+        item { CartaoKpi("Composição máxima", "2,4 km (140 vagões)", Modifier.fillMaxWidth()) }
+        val interditados = eixos.filter { it.operationalStatus.startsWith("Interditado") }
+        if (interditados.isNotEmpty()) {
+            item {
+                Text(
+                    "⚠ CONTINGÊNCIA: " + interditados.joinToString { it.code } + " interditado(s).",
+                    color = Paleta.Erro, style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
         if (eixos.isEmpty()) item { EstadoVazio("Nenhum eixo ou pátio disponível.") }
         if (troncos.isNotEmpty()) {
             item { TituloSecao("Eixos de descida da Serra") }
-            itemsIndexed(troncos, key = { i, e -> chaveDaLista(e.code, "eixo", i) }) { _, e -> CartaoEixo(e) }
+            itemsIndexed(troncos, key = { i, e -> chaveDaLista(e.code, "eixo", i) }) { _, e -> CartaoEixo(e, aoAlterarStatus) }
         }
         if (patios.isNotEmpty()) {
             item { TituloSecao("Pátios de triagem e manobra") }
-            itemsIndexed(patios, key = { i, e -> chaveDaLista(e.code, "patio", i) }) { _, e -> CartaoEixo(e) }
+            itemsIndexed(patios, key = { i, e -> chaveDaLista(e.code, "patio", i) }) { _, e -> CartaoEixo(e, aoAlterarStatus) }
         }
     }
 }
 
 @Composable
-private fun CartaoEixo(e: RailAxisYard) {
+private fun CartaoEixo(e: RailAxisYard, aoAlterarStatus: (String, String) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -89,6 +104,10 @@ private fun CartaoEixo(e: RailAxisYard) {
                 if (RailRules.statusOperacional(e.operationalStatus)) Paleta.Online else Paleta.Offline,
                 Modifier.padding(top = 8.dp)
             )
+            val interditado = e.operationalStatus.startsWith("Interditado")
+            TextButton(onClick = { aoAlterarStatus(e.code, if (interditado) "Operacional" else "Interditado") }) {
+                Text(if (interditado) "Liberar" else "Interditar")
+            }
         }
     }
 }

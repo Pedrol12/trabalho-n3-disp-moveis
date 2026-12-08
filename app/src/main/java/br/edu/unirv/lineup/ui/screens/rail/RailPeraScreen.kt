@@ -113,6 +113,15 @@ fun RailPeraScreen(
             )
         }
         item { FaixaDeOcupacao(estado?.occupyingTrain, hora) }
+        val bloqueados = eixos.filter { it.operationalStatus.startsWith("Interditado") }
+        if (bloqueados.isNotEmpty()) {
+            item {
+                Text(
+                    "⚠ BLOQUEIO: " + bloqueados.joinToString { "${it.code} (${it.name})" },
+                    color = Paleta.Erro, style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
         item {
             val amvs = eixos.sumOf { it.switchAmvCount }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,6 +159,8 @@ fun RailPeraScreen(
                         aoTocarMoega = { moegaSelecionada = it },
                         aoTocarTrem = { tremSelecionado = it },
                         aoMudarHora = aoMudarHora,
+                        mrsInterditado = bloqueados.any { it.code.startsWith("EIXO-MRS") },
+                        rumoInterditado = bloqueados.any { it.code.startsWith("EIXO-RUMO") },
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     DetalheDaSelecao(moega, trem, hora, aoAlternarAmv)

@@ -174,7 +174,7 @@ fun AppRoot(vm: MainViewModel) {
                 Screen.Bercos -> PortBerthsScreen(vm.bercos, vm::salvarBerco, vm::excluirBerco, corpo)
                 Screen.Cargas -> PortCargosScreen(vm.cargas, vm::salvarCarga, vm::excluirCarga, corpo)
                 Screen.Navios -> PortShipsScreen(vm.navios, vm::salvarNavio, vm::excluirNavio, corpo)
-                Screen.Mares -> PortTidesScreen(vm.mares, vm.mesSelecionadoId, vm::selecionarMes, vm::ativarMare, corpo)
+                Screen.Mares -> PortTidesScreen(vm.mares, vm.mesSelecionadoId, vm::selecionarMes, vm::ativarMare, vm::alterarDiaDaMare, corpo)
                 Screen.Atracacoes -> PortArrivalsScreen(
                     atracacoes = vm.atracacoesComBerco,
                     bercos = vm.bercos,
@@ -198,7 +198,7 @@ fun AppRoot(vm: MainViewModel) {
                     modifier = corpo
                 )
                 Screen.Moegas -> RailBranchesScreen(vm.ramais, vm::toggleRailBranchAmv, corpo)
-                Screen.EixosPatios -> RailAxesScreen(vm.eixosPatios, corpo)
+                Screen.EixosPatios -> RailAxesScreen(vm.eixosPatios, vm::alterarStatusDoEixo, corpo)
                 Screen.Locomotivas -> RailLocomotivesScreen(
                     locomotivas = vm.locomotivas,
                     vagoes = vm.vagoes,
