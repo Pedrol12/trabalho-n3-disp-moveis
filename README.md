@@ -1,4 +1,4 @@
-# Lineup Santos: Módulos de Portos e Ferrovia
+# Lineup Santos: Portos, Ferrovia e Rodovia
 
 Aplicativo Android do trabalho N3 de Dispositivos Móveis (UniRV): **gêmeo digital do Porto de Santos**, focado no
 **Lineup de navios** (quais navios atracam em quais berços, em quais dias, respeitando as marés) e na **malha
@@ -17,6 +17,8 @@ O app funciona de dois jeitos:
 2. **Offline (Modo Local):** se o servidor não responder, usa uma cópia local com os mesmos 60 berços do backend,
    navios, cargas, as tábuas de maré em CSV e uma amostra da Ferrovia (ramais, eixos, locomotivas, vagões, alocações
    e chegadas, com o estado da Pera calculado no aparelho). As edições ficam só na memória do aparelho.
+
+> Módulo Rodovia (RF017 a RF022): menu lateral > RODOVIA. No Gantt, segure um caminhão e arraste para mudar o horário (passos de 15 min).
 
 > A versão anterior do trabalho, com os módulos de Ferrovia e Rodovia, está na branch
 > [`versao-completa`](https://github.com/Pedrol12/trabalho-n3-disp-moveis/tree/versao-completa).
